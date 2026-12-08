@@ -82,5 +82,12 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+      # The example enables `profiler` across the workspace, so check the crate without it too.
+      - name: Clippy without profiler
+        run: cargo clippy -p gpui-devtools --all-targets -- -D warnings
+
       - name: Tests
         run: cargo test --workspace
+
+      - name: Tests without profiler
+        run: cargo test -p gpui-devtools

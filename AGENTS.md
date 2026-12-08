@@ -22,6 +22,7 @@ The goal is to provide Chrome DevTools-like inspection and diagnostics for GPUI 
 - `src/computed.rs`: computed/measured style panel.
 - `src/copy.rs`: clipboard helpers and copy feedback state.
 - `src/keyboard.rs`: Keyboard tab: focus, key contexts, actions, bindings, and keystroke log.
+- `src/performance.rs`: Performance tab, behind the `profiler` feature: frame statistics, slowest views, recent frames, and the frame overlay.
 - `src/style_export.rs`: style summaries, override diffs, and Rust snippet exports.
 - `src/styles.rs`: explicit style grouping, formatting, and style panel rendering.
 - `src/temporary_edits.rs`: temporary style edit controls, state, and mutation logic.
@@ -47,14 +48,18 @@ Run before finishing:
 ```sh
 cargo fmt --all -- --check
 cargo test --workspace
+cargo test -p gpui-devtools
 cargo check --workspace
 cargo package --allow-dirty --no-verify
 ```
+
+The basic example enables the `profiler` feature, so `--workspace` commands build the crate with it and `-p gpui-devtools` builds it without.
 
 For release prep, also run:
 
 ```sh
 cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy -p gpui-devtools --all-targets -- -D warnings
 cargo publish --dry-run --allow-dirty
 ```
 

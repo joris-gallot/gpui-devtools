@@ -7,4 +7,4 @@ publish = false
 [dependencies]
 gpui = { package = "gpui-pre", version = "0.3.11", features = ["inspector"] }
 gpui_platform = { package = "gpui-pre-platform", version = "0.3.11", features = ["font-kit", "x11", "wayland", "runtime_shaders"] }
-gpui-devtools = { path = "../.." }
+gpui-devtools = { path = "../..", features = ["profiler"] }

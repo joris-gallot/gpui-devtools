@@ -2,7 +2,8 @@
 //!
 //! The inspector renders next to the application window and shows the picked element's source
 //! location, GPUI element ID, bounds, content size, temporary edits and `Div` style refinements.
-//! A Keyboard tab shows the focus, key contexts, available actions and recent keystrokes.
+//! A Keyboard tab shows the focus, key contexts, available actions and recent keystrokes, and a
+//! Performance tab shows frame timings and the slowest views when the `profiler` feature is on.
 //!
 //! Install it once the rest of the application is initialized, after any library that registers
 //! its own inspector renderer:
@@ -19,6 +20,9 @@
 //!
 //! GPUI only builds its inspector with the `inspector` feature or in debug builds, so gate this
 //! crate behind a feature of your own to keep it out of release builds.
+//!
+//! The `profiler` feature turns on GPUI's profiler and fills the Performance tab. It adds a small
+//! cost to every frame, so enable it only while you profile.
 
 #![warn(missing_docs)]
 
@@ -138,6 +142,10 @@ pub fn init_with(config: Config, cx: &mut App) {
     copy_feedback: Rc::new(RefCell::new(CopyFeedback::default())),
     tab: Rc::new(RefCell::new(Tab::default())),
     keyboard_log,
+    #[cfg(feature = "profiler")]
+    performance_log: Rc::new(RefCell::new(performance::PerformanceLog::new(Some(
+      cx.foreground_journal().collector(),
+    )))),
   };
   cx.set_inspector_renderer(Box::new(move |inspector, window, cx| {
     render_inspector(inspector, window, cx, &panel, &config).into_any_element()
@@ -163,12 +171,15 @@ enum Tab {
   #[default]
   Element,
   Keyboard,
+  Performance,
 }
 
 struct PanelState {
   copy_feedback: Rc<RefCell<CopyFeedback>>,
   tab: Rc<RefCell<Tab>>,
   keyboard_log: Rc<RefCell<KeyboardLog>>,
+  #[cfg(feature = "profiler")]
+  performance_log: Rc<RefCell<performance::PerformanceLog>>,
 }
 
 fn render_inspector(
@@ -196,6 +207,14 @@ fn render_inspector(
     .gap_3();
   let content = match (tab, active_element) {
     (Tab::Keyboard, _) => content.child(render_keyboard(window, cx, &panel.keyboard_log, config)),
+    #[cfg(feature = "profiler")]
+    (Tab::Performance, _) => content.child(performance::render_performance(
+      window,
+      &panel.performance_log,
+      config,
+    )),
+    #[cfg(not(feature = "profiler"))]
+    (Tab::Performance, _) => content.child(render_profiler_disabled(config)),
     (Tab::Element, Some(id)) => {
       let inspector_states = inspector.render_inspector_states(window, cx);
       content
@@ -328,6 +347,30 @@ fn render_tabs(active: Tab, tab_state: &Rc<RefCell<Tab>>, config: &Config) -> Di
       "gpui-devtools-tab-keyboard",
       "Keyboard",
     ))
+    .child(tab_button(
+      Tab::Performance,
+      "gpui-devtools-tab-performance",
+      "Performance",
+    ))
+}
+
+#[cfg(not(feature = "profiler"))]
+fn render_profiler_disabled(config: &Config) -> Div {
+  section("Profiler disabled", config)
+    .debug_selector(|| "gpui-devtools-profiler-disabled".into())
+    .child(
+      div()
+        .text_sm()
+        .text_color(rgb(config.muted_text))
+        .child("Enable the profiler feature to record frame timings and slow views."),
+    )
+    .child(div().text_xs().font_family("monospace").child(concat!(
+      r#"gpui-devtools = { version = ""#,
+      env!("CARGO_PKG_VERSION_MAJOR"),
+      ".",
+      env!("CARGO_PKG_VERSION_MINOR"),
+      r#"", features = ["profiler"] }"#
+    )))
 }
 
 fn render_empty_state(is_picking: bool, config: &Config) -> Div {
@@ -445,6 +488,8 @@ mod box_model;
 mod computed;
 mod copy;
 mod keyboard;
+#[cfg(feature = "profiler")]
+mod performance;
 mod style_export;
 mod styles;
 mod temporary_edits;

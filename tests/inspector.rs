@@ -362,3 +362,123 @@ fn picking_switches_back_to_the_element_tab(cx: &mut TestAppContext) {
       .is_none()
   );
 }
+
+fn open_performance_tab(cx: &mut TestAppContext) -> &mut VisualTestContext {
+  cx.update(gpui_devtools::init);
+  let cx = open_fixture(cx);
+  open_inspector(cx);
+  click_selector(cx, "target");
+  click_selector(cx, "gpui-devtools-tab-performance");
+  cx
+}
+
+#[cfg(not(feature = "profiler"))]
+#[gpui::test]
+fn performance_tab_explains_how_to_enable_the_profiler(cx: &mut TestAppContext) {
+  let cx = open_performance_tab(cx);
+  assert!(cx.debug_bounds("gpui-devtools-profiler-disabled").is_some());
+}
+
+#[cfg(feature = "profiler")]
+mod profiler {
+  use super::*;
+
+  struct SlowView;
+
+  impl Render for SlowView {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+      std::thread::sleep(Duration::from_millis(2));
+      div()
+        .id("slow")
+        .debug_selector(|| "slow".into())
+        .size(px(50.0))
+    }
+  }
+
+  struct SlowFixture {
+    slow: gpui::Entity<SlowView>,
+  }
+
+  impl Render for SlowFixture {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+      div().size_full().child(self.slow.clone())
+    }
+  }
+
+  fn open_slow_fixture(cx: &mut TestAppContext) -> &mut VisualTestContext {
+    cx.update(gpui_devtools::init);
+    let slow = cx.new(|_| SlowView);
+    let (_, cx) = cx.add_window_view(|_, _| SlowFixture { slow });
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    open_inspector(cx);
+    click_selector(cx, "slow");
+    click_selector(cx, "gpui-devtools-tab-performance");
+    cx
+  }
+
+  fn redraw(cx: &mut VisualTestContext, times: usize) {
+    for _ in 0..times {
+      cx.update(|window, _| window.refresh());
+      cx.run_until_parked();
+    }
+  }
+
+  fn performance_report(cx: &mut VisualTestContext) -> String {
+    click_selector(cx, "gpui-devtools-copy-performance-report");
+    cx.read_from_clipboard()
+      .and_then(|item| item.text())
+      .expect("performance report should be copied")
+  }
+
+  fn frames_drawn(report: &str) -> u64 {
+    report
+      .lines()
+      .find_map(|line| line.strip_prefix("Frames drawn: "))
+      .and_then(|count| count.parse().ok())
+      .unwrap_or_else(|| panic!("no frame count in {report}"))
+  }
+
+  #[gpui::test]
+  fn performance_tab_reports_frames_and_slow_views(cx: &mut TestAppContext) {
+    let cx = open_slow_fixture(cx);
+    redraw(cx, 3);
+
+    let report = performance_report(cx);
+    assert!(frames_drawn(&report) > 0, "{report}");
+    assert!(
+      report.contains("Slowest views (recent frames):\n  inspector::profiler::SlowView"),
+      "{report}"
+    );
+    assert!(
+      report.contains("    inspector::profiler::SlowView request_layout"),
+      "{report}"
+    );
+  }
+
+  #[gpui::test]
+  fn reset_restarts_the_frame_statistics(cx: &mut TestAppContext) {
+    let cx = open_slow_fixture(cx);
+    redraw(cx, 5);
+    let before = frames_drawn(&performance_report(cx));
+
+    click_selector(cx, "gpui-devtools-reset-performance");
+    let report = performance_report(cx);
+    assert!(frames_drawn(&report) < before, "{before} then {report}");
+  }
+
+  #[gpui::test]
+  fn overlay_buttons_set_the_frame_overlay_mode(cx: &mut TestAppContext) {
+    let cx = open_performance_tab(cx);
+    click_selector(cx, "gpui-devtools-overlay-full");
+    assert_eq!(
+      cx.update(|window, _| window.debug_frame_overlay_mode()),
+      gpui::DebugFrameOverlayMode::Full
+    );
+    click_selector(cx, "gpui-devtools-overlay-hidden");
+    assert_eq!(
+      cx.update(|window, _| window.debug_frame_overlay_mode()),
+      gpui::DebugFrameOverlayMode::Hidden
+    );
+  }
+}

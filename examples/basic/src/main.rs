@@ -1,6 +1,8 @@
+use std::time::{Duration, Instant};
+
 use gpui::{
-  App, AppContext, Bounds, Context, FocusHandle, KeyBinding, Window, WindowBounds, WindowOptions,
-  actions, div, prelude::*, px, rgb, size,
+  App, AppContext, Bounds, Context, Entity, FocusHandle, KeyBinding, Window, WindowBounds,
+  WindowOptions, actions, div, prelude::*, px, relative, rgb, size,
 };
 
 actions!(demo, [SelectNext, SelectPrevious, SelectFirst]);
@@ -16,6 +18,113 @@ const TASKS: [(&str, &str); 4] = [
 struct Demo {
   task_list_focus: FocusHandle,
   selected_task: usize,
+  activity: Entity<Activity>,
+}
+
+/// Animates a progress bar and can simulate an expensive render, to feed the Performance tab.
+struct Activity {
+  started_at: Instant,
+  running: bool,
+  slow: bool,
+}
+
+impl Render for Activity {
+  fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    if self.running {
+      window.request_animation_frame();
+    }
+    if self.slow {
+      std::thread::sleep(Duration::from_millis(24));
+    }
+    let progress = (self.started_at.elapsed().as_secs_f32() / 2.0).fract();
+
+    div()
+      .id("activity")
+      .w_full()
+      .p_4()
+      .flex()
+      .flex_col()
+      .gap_3()
+      .rounded_lg()
+      .border_1()
+      .border_color(rgb(0x343b48))
+      .child(
+        div()
+          .flex()
+          .items_center()
+          .justify_between()
+          .child(
+            div()
+              .text_sm()
+              .font_weight(gpui::FontWeight::SEMIBOLD)
+              .child("Activity"),
+          )
+          .child(
+            div()
+              .flex()
+              .gap_2()
+              .child(toggle(
+                "activity-run",
+                "Animate",
+                self.running,
+                cx,
+                |activity| {
+                  activity.running = !activity.running;
+                },
+              ))
+              .child(toggle(
+                "activity-slow",
+                "Slow render",
+                self.slow,
+                cx,
+                |activity| {
+                  activity.slow = !activity.slow;
+                },
+              )),
+          ),
+      )
+      .child(
+        div()
+          .h(px(6.0))
+          .w_full()
+          .rounded_sm()
+          .bg(rgb(0x232833))
+          .child(
+            div()
+              .h_full()
+              .rounded_sm()
+              .bg(rgb(0x61afef))
+              .w(relative(if self.running { progress } else { 0.0 })),
+          ),
+      )
+      .child(div().text_sm().text_color(rgb(0x9299a8)).child(
+        "Turn on both, then open the Performance tab to spot the late frames and the slow view.",
+      ))
+  }
+}
+
+fn toggle(
+  id: &'static str,
+  label: &'static str,
+  active: bool,
+  cx: &mut Context<Activity>,
+  update: fn(&mut Activity),
+) -> impl IntoElement {
+  div()
+    .id(id)
+    .px_2()
+    .py_1()
+    .rounded_md()
+    .cursor_pointer()
+    .text_xs()
+    .border_1()
+    .border_color(rgb(if active { 0x61afef } else { 0x343b48 }))
+    .when(active, |button| button.bg(rgb(0x1f4f73)))
+    .child(label)
+    .on_click(cx.listener(move |activity, _, _, cx| {
+      update(activity);
+      cx.notify();
+    }))
 }
 
 impl Render for Demo {
@@ -101,6 +210,7 @@ fn content(demo: &Demo, window: &Window, cx: &mut Context<Demo>) -> impl IntoEle
         ),
     )
     .child(task_list(demo, window, cx))
+    .child(demo.activity.clone())
 }
 
 fn task_list(demo: &Demo, window: &Window, cx: &mut Context<Demo>) -> impl IntoElement {
@@ -192,6 +302,11 @@ fn main() {
         cx.new(|cx| Demo {
           task_list_focus: cx.focus_handle(),
           selected_task: 0,
+          activity: cx.new(|_| Activity {
+            started_at: Instant::now(),
+            running: false,
+            slow: false,
+          }),
         })
       },
     )

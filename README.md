@@ -17,6 +17,7 @@ The inspector includes:
 - temporary quick style edits for the selected `Div`, including presets, incremental size/spacing/opacity controls, background, visibility, reset, and copy/export actions
 - grouped `Div` style refinements with compact spacing and color previews
 - a Keyboard tab with the focus state, the key context stack, available actions with their active bindings, pending multi-stroke input, the 20 most recent keystrokes and the action each one triggered, and a copyable text report
+- a Performance tab, behind the `profiler` feature, with draw time and latency percentiles, frame pacing, the slowest views, the 30 most recent frames split into layout, prepaint and paint, GPUI's frame overlay, and a copyable text report
 - a global toggle action and optional default keybinding
 
 ## Install
@@ -27,15 +28,16 @@ devtools = ["dep:gpui-devtools", "gpui/inspector"]
 
 [dependencies]
 gpui = { package = "gpui-pre", version = "0.3" }
-gpui-devtools = { version = "0.6", optional = true }
+gpui-devtools = { version = "0.7", optional = true }
 ```
 
-GPUI DevTools 0.6 targets [`gpui-pre`](https://crates.io/crates/gpui-pre) 0.3, the crates.io snapshot of Zed's GPUI also used by [gpui-kit](https://github.com/longbridge/gpui-kit). Your application must resolve to the same GPUI crate, otherwise Cargo builds two incompatible copies.
+GPUI DevTools 0.7 targets [`gpui-pre`](https://crates.io/crates/gpui-pre) 0.3, the crates.io snapshot of Zed's GPUI also used by [gpui-kit](https://github.com/longbridge/gpui-kit). Your application must resolve to the same GPUI crate, otherwise Cargo builds two incompatible copies.
 
 Since 0.5.2, GPUI DevTools requires `gpui-pre` 0.3.11 or later and Rust 1.98 or later.
 
 | gpui-devtools | GPUI |
 | --- | --- |
+| 0.7 | `gpui-pre` 0.3 |
 | 0.6 | `gpui-pre` 0.3 |
 | 0.5 | `gpui-pre` 0.3 |
 | 0.4 | `gpui-pre` 0.3 |
@@ -70,13 +72,34 @@ The Keyboard tab shows what GPUI sees from the focused element: the key contexts
 
 Clicks on the panel are ignored while picking, so select an element before you switch tabs. GPUI does not expose which element owns the focus, so the panel only tells you whether something is focused.
 
+## Performance inspection
+
+The Performance tab needs the `profiler` feature, which also turns on GPUI's profiler:
+
+```toml
+[features]
+devtools = ["dep:gpui-devtools", "gpui/inspector", "gpui-devtools/profiler"]
+```
+
+The profiler adds a small cost to every frame, so keep it out of release builds like the rest of the inspector.
+
+The tab shows, for the inspected window:
+
+- draw time, frame latency from the first invalidation to presentation, and input latency as p50, p95, p99 and max
+- the animation frame rate and, per display refresh rate, how many frames were on time, late, or missed refreshes
+- the slowest views: each view's own render, prepaint and paint time when it reaches 0.5 ms, summed over the recent frames
+- the 30 most recent frames with their layout, prepaint and paint time, invalidations, the slowest view, and whether they were late
+- a switch for GPUI's frame overlay, which paints frame time statistics over the window
+
+Reset restarts the statistics from the current frame. Values update when the window redraws and include the cost of rendering the inspector itself, so close the panel for precise measurements and use the frame overlay instead.
+
 ## Roadmap
 
 - deeper style inspection and live editing
 - better element navigation, selection, and source discovery
 - visual debugging helpers such as repaint and layout overlays
 - event inspection beyond keystrokes
-- render, layout, and paint diagnostics
+- deeper render, layout, and paint diagnostics
 - entity and lifecycle debugging tools
 
 ## License
