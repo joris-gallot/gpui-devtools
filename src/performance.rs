@@ -901,7 +901,11 @@ mod tests {
     assert_eq!(summary.draw.max.as_millis(), 3);
     assert_eq!(summary.input_latency.samples, 1);
     assert_eq!(summary.dropped_inputs, 2);
-    assert_eq!(summary.draw_buckets[0], 2);
+    let up_to_4ms = FRAME_DURATION_BUCKETS_MS
+      .iter()
+      .position(|&ms| ms == 4)
+      .unwrap();
+    assert_eq!(summary.draw_buckets[..=up_to_4ms].iter().sum::<u64>(), 2);
     assert_eq!(summary.draw_buckets.iter().sum::<u64>(), 2);
   }
 

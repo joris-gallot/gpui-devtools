@@ -27,16 +27,15 @@ The inspector includes:
 devtools = ["dep:gpui-devtools", "gpui/inspector"]
 
 [dependencies]
-gpui = { package = "gpui-pre", version = "0.3" }
-gpui-devtools = { version = "0.7", optional = true }
+gpui = "0.3"
+gpui-devtools = { version = "0.8", optional = true }
 ```
 
-GPUI DevTools 0.7 targets [`gpui-pre`](https://crates.io/crates/gpui-pre) 0.3, the crates.io snapshot of Zed's GPUI also used by [gpui-kit](https://github.com/longbridge/gpui-kit). Your application must resolve to the same GPUI crate, otherwise Cargo builds two incompatible copies.
-
-Since 0.5.2, GPUI DevTools requires `gpui-pre` 0.3.11 or later and Rust 1.98 or later.
+GPUI DevTools 0.8 targets the official [`gpui`](https://crates.io/crates/gpui) 0.3 crate and requires Rust 1.100 or later. Your application must resolve to the same GPUI crate, otherwise Cargo builds two incompatible copies. If your application still depends on [`gpui-pre`](https://crates.io/crates/gpui-pre), stay on GPUI DevTools 0.7.
 
 | gpui-devtools | GPUI |
 | --- | --- |
+| 0.8 | `gpui` 0.3 |
 | 0.7 | `gpui-pre` 0.3 |
 | 0.6 | `gpui-pre` 0.3 |
 | 0.5 | `gpui-pre` 0.3 |

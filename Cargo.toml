@@ -1,8 +1,8 @@
 [package]
 name = "gpui-devtools"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.100"
 description = "Developer tools for inspecting and debugging GPUI applications"
 license = "MIT"
 repository = "https://github.com/joris-gallot/gpui-devtools"
@@ -17,11 +17,11 @@ all-features = true
 profiler = ["gpui/profiler", "dep:hdrhistogram"]
 
 [dependencies]
-gpui = { package = "gpui-pre", version = "0.3.11", features = ["inspector"] }
+gpui = { version = "0.3", features = ["inspector"] }
 hdrhistogram = { version = "7", default-features = false, optional = true }
 
 [dev-dependencies]
-gpui = { package = "gpui-pre", version = "0.3.11", features = ["inspector", "test-support"] }
+gpui = { version = "0.3", features = ["inspector", "test-support"] }
 
 [workspace]
 members = ["examples/basic"]

@@ -20,14 +20,14 @@
       "automerge": true
     },
     {
-      "description": "gpui-pre and gpui-pre-platform must resolve to the same GPUI snapshot, and 0.x minor releases break the API. Bump together and review manually.",
-      "groupName": "gpui-pre",
+      "description": "gpui and gpui_platform must resolve to the same GPUI release, and 0.x minor releases break the API. Bump together and review manually.",
+      "groupName": "gpui",
       "matchManagers": [
         "cargo"
       ],
       "matchPackageNames": [
-        "gpui-pre",
-        "gpui-pre-platform"
+        "gpui",
+        "gpui_platform"
       ],
       "automerge": false
     }
