@@ -71,7 +71,7 @@ cargo publish --dry-run --allow-dirty
   - `## Fixes` when applicable
   - `## Breaking changes` when applicable
   - `## Improvements` when applicable
-  - a final compatibility sentence like `` `gpui-devtools` 0.5 targets `gpui-pre` 0.3. ``
+  - a final compatibility sentence like `` `gpui-devtools` 0.8 targets `gpui` 0.3. ``
 - Do not include validation command output in release notes unless prior releases already do.
 - For version releases, update `Cargo.toml`, `Cargo.lock`, and `README.md` install/compatibility docs before publishing.
 
