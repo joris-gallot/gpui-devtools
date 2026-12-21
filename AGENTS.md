@@ -27,6 +27,7 @@ The goal is to provide Chrome DevTools-like inspection and diagnostics for GPUI 
 - `src/styles.rs`: explicit style grouping, formatting, and style panel rendering.
 - `src/temporary_edits.rs`: temporary style edit controls, state, and mutation logic.
 - `src/ui.rs`: shared UI helpers used by inspector panels.
+- `src/window_info.rs`: Window tab: window state, geometry, scale, display, and platform.
 - `tests/inspector.rs`: GPUI interaction tests driven through the public API.
 - `examples/basic/`: minimal standalone application for visual testing.
 

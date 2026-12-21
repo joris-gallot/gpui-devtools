@@ -18,6 +18,7 @@ The inspector includes:
 - grouped `Div` style refinements with compact spacing and color previews
 - a Keyboard tab with the focus state, the key context stack, available actions with their active bindings, pending multi-stroke input, the 20 most recent keystrokes and the action each one triggered, and a copyable text report
 - a Performance tab, behind the `profiler` feature, with draw time and latency percentiles, frame pacing, the slowest views, the 30 most recent frames split into layout, prepaint and paint, GPUI's frame overlay, and a copyable text report
+- a Window tab with the window state, bounds, viewport, scale factor, rem size, appearance, current display and its refresh rate, platform, and a copyable text report
 - a global toggle action and optional default keybinding
 
 ## Install
@@ -91,6 +92,10 @@ The tab shows, for the inspected window:
 - a switch for GPUI's frame overlay, which paints frame time statistics over the window
 
 Reset restarts the statistics from the current frame. Values update when the window redraws and include the cost of rendering the inspector itself, so close the panel for precise measurements and use the frame overlay instead.
+
+## Window inspection
+
+The Window tab describes the window the inspector is open in: its state, whether it is active and resizable, its decorations and appearance, its bounds in screen coordinates, the viewport in logical and physical pixels, the scale factor and rem size, the display it is on with its visible area and refresh rate, the operating system, the number of open windows, and the GPU when the platform reports it. The viewport includes the space taken by the inspector panel.
 
 ## Roadmap
 

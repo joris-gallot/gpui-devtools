@@ -363,6 +363,35 @@ fn picking_switches_back_to_the_element_tab(cx: &mut TestAppContext) {
   );
 }
 
+fn window_report(cx: &mut VisualTestContext) -> String {
+  click_selector(cx, "gpui-devtools-copy-window-report");
+  cx.read_from_clipboard()
+    .and_then(|item| item.text())
+    .expect("window report should be copied")
+}
+
+#[gpui::test]
+fn window_tab_reports_geometry_display_and_platform(cx: &mut TestAppContext) {
+  cx.update(gpui_devtools::init);
+  let cx = open_fixture(cx);
+  open_inspector(cx);
+  click_selector(cx, "target");
+  click_selector(cx, "gpui-devtools-tab-window");
+
+  let report = window_report(cx);
+  assert!(report.contains("Window:\n  State: windowed"), "{report}");
+  assert!(report.contains("  Active: yes"), "{report}");
+  assert!(report.contains("  Scale factor: 2"), "{report}");
+  assert!(report.contains("  Rem size: 16px"), "{report}");
+  assert!(report.contains("  Refresh rate: 60 Hz"), "{report}");
+  assert!(report.contains("  Open windows: 1"), "{report}");
+
+  cx.update(|window, _| window.set_scale_factor(1.0));
+  cx.run_until_parked();
+  let report = window_report(cx);
+  assert!(report.contains("  Scale factor: 1\n"), "{report}");
+}
+
 fn open_performance_tab(cx: &mut TestAppContext) -> &mut VisualTestContext {
   cx.update(gpui_devtools::init);
   let cx = open_fixture(cx);

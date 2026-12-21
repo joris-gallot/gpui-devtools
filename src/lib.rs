@@ -3,7 +3,8 @@
 //! The inspector renders next to the application window and shows the picked element's source
 //! location, GPUI element ID, bounds, content size, temporary edits and `Div` style refinements.
 //! A Keyboard tab shows the focus, key contexts, available actions and recent keystrokes, and a
-//! Performance tab shows frame timings and the slowest views when the `profiler` feature is on.
+//! Performance tab shows frame timings and the slowest views when the `profiler` feature is on. A
+//! Window tab shows the window's geometry, scale factor, display and platform.
 //!
 //! Install it once the rest of the application is initialized, after any library that registers
 //! its own inspector renderer:
@@ -172,6 +173,7 @@ enum Tab {
   Element,
   Keyboard,
   Performance,
+  Window,
 }
 
 struct PanelState {
@@ -215,6 +217,7 @@ fn render_inspector(
     )),
     #[cfg(not(feature = "profiler"))]
     (Tab::Performance, _) => content.child(render_profiler_disabled(config)),
+    (Tab::Window, _) => content.child(render_window_info(window, cx, config)),
     (Tab::Element, Some(id)) => {
       let inspector_states = inspector.render_inspector_states(window, cx);
       content
@@ -351,6 +354,11 @@ fn render_tabs(active: Tab, tab_state: &Rc<RefCell<Tab>>, config: &Config) -> Di
       Tab::Performance,
       "gpui-devtools-tab-performance",
       "Performance",
+    ))
+    .child(tab_button(
+      Tab::Window,
+      "gpui-devtools-tab-window",
+      "Window",
     ))
 }
 
@@ -494,6 +502,7 @@ mod style_export;
 mod styles;
 mod temporary_edits;
 mod ui;
+mod window_info;
 use box_model::render_box_model;
 use computed::render_computed;
 use copy::{CopyFeedback, CopyTarget, CopyableProperty, copyable_property};
@@ -501,6 +510,7 @@ use keyboard::{KeyboardLog, observe_keyboard, render_keyboard};
 use styles::render_styles;
 use temporary_edits::{StyleEditState, render_style_edits};
 use ui::{property, render_icon, section};
+use window_info::render_window_info;
 
 fn truncate_middle(value: &str, max_chars: usize) -> String {
   let chars = value.chars().collect::<Vec<_>>();
