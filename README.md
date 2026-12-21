@@ -16,6 +16,7 @@ The inspector includes:
 - a computed values panel with measured bounds, content size, explicit dimensions, spacing, opacity, visibility, and background
 - temporary quick style edits for the selected `Div`, including presets, incremental size/spacing/opacity controls, background, visibility, reset, and copy/export actions
 - grouped `Div` style refinements with compact spacing and color previews
+- a copyable text report of the selected element with its source, IDs, computed values, active temporary edits, and styles
 - a Keyboard tab with the focus state, the key context stack, available actions with their active bindings, pending multi-stroke input, the 20 most recent keystrokes and the action each one triggered, and a copyable text report
 - a Performance tab, behind the `profiler` feature, with draw time and latency percentiles, frame pacing, the slowest views, the 30 most recent frames split into layout, prepaint and paint, GPUI's frame overlay, and a copyable text report
 - a Window tab with the window state, bounds, viewport, scale factor, rem size, appearance, current display and its refresh rate, platform, and a copyable text report

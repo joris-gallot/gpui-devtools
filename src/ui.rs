@@ -46,6 +46,14 @@ pub(crate) fn geometry_label(label: &'static str, value: String, config: &Config
 }
 
 pub(crate) fn section(title: impl Into<gpui::SharedString>, config: &Config) -> Div {
+  section_with_action(title, None, config)
+}
+
+pub(crate) fn section_with_action(
+  title: impl Into<gpui::SharedString>,
+  action: Option<gpui::AnyElement>,
+  config: &Config,
+) -> Div {
   div()
     .p_3()
     .flex()
@@ -57,8 +65,16 @@ pub(crate) fn section(title: impl Into<gpui::SharedString>, config: &Config) -> 
     .border_color(rgb(config.border))
     .child(
       div()
-        .font_weight(gpui::FontWeight::SEMIBOLD)
-        .child(title.into()),
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap_2()
+        .child(
+          div()
+            .font_weight(gpui::FontWeight::SEMIBOLD)
+            .child(title.into()),
+        )
+        .when_some(action, |header, action| header.child(action)),
     )
 }
 

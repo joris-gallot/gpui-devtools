@@ -4,6 +4,7 @@ use gpui::{DivInspectorState, InspectorElementId, StyleRefinement};
 
 use crate::{
   box_model::compact_pixels,
+  computed::computed_style,
   styles::{format_color, format_fill, style_groups},
   temporary_edits::{StyleEdit, StyleEditState, active_style_edits},
 };
@@ -170,29 +171,75 @@ pub(crate) fn optional_debug<T: std::fmt::Debug>(value: Option<&T>) -> String {
     .unwrap_or_else(|| "auto".into())
 }
 
+fn active_override_diffs(
+  id: &InspectorElementId,
+  state: &DivInspectorState,
+  style_edits: &Rc<RefCell<StyleEditState>>,
+) -> Vec<String> {
+  let Some((original_style, original_size)) = style_edits.borrow().original_for(id) else {
+    return Vec::new();
+  };
+  active_style_overrides(&state.base_style, &original_style, original_size)
+    .into_iter()
+    .map(|edit| style_edit_diff(edit, &original_style, &state.base_style, original_size))
+    .collect()
+}
+
 pub(crate) fn style_summary_with_overrides(
   id: &InspectorElementId,
   state: &DivInspectorState,
   style_edits: &Rc<RefCell<StyleEditState>>,
 ) -> String {
-  let Some((original_style, original_size)) = style_edits.borrow().original_for(id) else {
-    return style_summary(&state.base_style);
-  };
-  let active = active_style_overrides(&state.base_style, &original_style, original_size);
-  if active.is_empty() {
+  let overrides = active_override_diffs(id, state, style_edits);
+  if overrides.is_empty() {
     return style_summary(&state.base_style);
   }
 
   let mut lines = vec!["Active overrides:".to_owned()];
-  lines.extend(active.into_iter().map(|edit| {
-    format!(
-      "  {}",
-      style_edit_diff(edit, &original_style, &state.base_style, original_size)
-    )
-  }));
+  lines.extend(overrides.iter().map(|diff| format!("  {diff}")));
   lines.push(String::new());
   lines.push("Full style:".into());
   lines.push(style_summary(&state.base_style));
+  lines.join("\n")
+}
+
+/// The `Div` part of the element report: computed values, active overrides and styles.
+pub(crate) fn div_report(
+  id: &InspectorElementId,
+  state: &DivInspectorState,
+  style_edits: &Rc<RefCell<StyleEditState>>,
+) -> String {
+  let computed = computed_style(state, &state.base_style);
+  let mut lines = vec!["Computed:".to_owned()];
+  lines.extend(
+    [
+      ("Bounds", computed.bounds_size),
+      ("Content", computed.content_size),
+      ("Origin", computed.origin),
+      ("Width", computed.explicit_width),
+      ("Height", computed.explicit_height),
+      ("Padding", computed.padding),
+      ("Margin", computed.margin),
+      ("Border", computed.border),
+      ("Opacity", computed.opacity),
+      ("Visibility", computed.visibility),
+      ("Background", computed.background),
+    ]
+    .map(|(label, value)| format!("  {label}: {value}")),
+  );
+
+  let overrides = active_override_diffs(id, state, style_edits);
+  if !overrides.is_empty() {
+    lines.push("Active overrides:".to_owned());
+    lines.extend(overrides.iter().map(|diff| format!("  {diff}")));
+  }
+
+  lines.push("Style:".to_owned());
+  lines.extend(
+    style_summary(&state.base_style)
+      .lines()
+      .map(|line| format!("  {line}")),
+  );
   lines.join("\n")
 }
 

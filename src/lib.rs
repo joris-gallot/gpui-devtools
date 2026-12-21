@@ -1,7 +1,8 @@
 //! Developer tools for inspecting and debugging [GPUI](https://gpui.rs) applications.
 //!
 //! The inspector renders next to the application window and shows the picked element's source
-//! location, GPUI element ID, bounds, content size, temporary edits and `Div` style refinements.
+//! location, GPUI element ID, bounds, content size, temporary edits and `Div` style refinements,
+//! and copies them as a text report.
 //! A Keyboard tab shows the focus, key contexts, available actions and recent keystrokes, and a
 //! Performance tab shows frame timings and the slowest views when the `profiler` feature is on. A
 //! Window tab shows the window's geometry, scale factor, display and platform.
@@ -126,13 +127,18 @@ pub fn init_with(config: Config, cx: &mut App) {
   cx.on_action(|_: &ToggleInspector, cx| toggle_active_window(cx));
 
   let style_edits = Rc::new(RefCell::new(StyleEditState::default()));
+  let element_details = Rc::new(RefCell::new(None));
   let div_config = config.clone();
   let div_style_edits = Rc::clone(&style_edits);
+  let div_details = Rc::clone(&element_details);
   cx.register_inspector_element(move |_window, _cx| {
     let div_config = div_config.clone();
     let div_style_edits = Rc::clone(&div_style_edits);
+    let div_details = Rc::clone(&div_details);
     move |id, state: &DivInspectorState, _window: &mut Window, _cx: &mut App| {
-      render_div_state(id, state, &div_style_edits, &div_config)
+      let element = render_div_state(id.clone(), state, &div_style_edits, &div_config);
+      *div_details.borrow_mut() = Some(div_report(&id, state, &div_style_edits));
+      element
     }
   });
 
@@ -142,6 +148,7 @@ pub fn init_with(config: Config, cx: &mut App) {
   let panel = PanelState {
     copy_feedback: Rc::new(RefCell::new(CopyFeedback::default())),
     tab: Rc::new(RefCell::new(Tab::default())),
+    element_details,
     keyboard_log,
     #[cfg(feature = "profiler")]
     performance_log: Rc::new(RefCell::new(performance::PerformanceLog::new(Some(
@@ -179,6 +186,8 @@ enum Tab {
 struct PanelState {
   copy_feedback: Rc<RefCell<CopyFeedback>>,
   tab: Rc<RefCell<Tab>>,
+  /// Filled by the element renderers while the Element tab renders, for the element report.
+  element_details: Rc<RefCell<Option<String>>>,
   keyboard_log: Rc<RefCell<KeyboardLog>>,
   #[cfg(feature = "profiler")]
   performance_log: Rc<RefCell<performance::PerformanceLog>>,
@@ -219,9 +228,17 @@ fn render_inspector(
     (Tab::Performance, _) => content.child(render_profiler_disabled(config)),
     (Tab::Window, _) => content.child(render_window_info(window, cx, config)),
     (Tab::Element, Some(id)) => {
+      panel.element_details.borrow_mut().take();
       let inspector_states = inspector.render_inspector_states(window, cx);
+      let report = element_report(&id, panel.element_details.borrow().as_deref());
       content
-        .child(render_element_id(&id, cx, &panel.copy_feedback, config))
+        .child(render_element_id(
+          &id,
+          report,
+          cx,
+          &panel.copy_feedback,
+          config,
+        ))
         .children(inspector_states)
     }
     (Tab::Element, None) => content.child(render_empty_state(is_picking, config)),
@@ -424,6 +441,7 @@ fn empty_state_copy(is_picking: bool) -> (&'static str, &'static str) {
 
 fn render_element_id(
   id: &InspectorElementId,
+  report: String,
   cx: &mut Context<Inspector>,
   copy_feedback: &Rc<RefCell<CopyFeedback>>,
   config: &Config,
@@ -431,41 +449,67 @@ fn render_element_id(
   let source = source_location(id);
   let global_id = id.path.global_id.to_string();
 
-  section("Selected element", config)
-    .child(copyable_property(
-      CopyableProperty {
-        id: "gpui-devtools-copy-source",
-        label: "Source",
-        display_value: source.clone(),
-        copy_value: source,
-        target: CopyTarget::Source,
-      },
-      cx,
-      copy_feedback,
-      config,
-    ))
-    .child(
-      div()
-        .flex()
-        .gap_3()
-        .child(property("Instance", id.instance_id.to_string(), config))
-        .child(
-          copyable_property(
-            CopyableProperty {
-              id: "gpui-devtools-copy-global-id",
-              label: "Global ID",
-              display_value: truncate_middle(&global_id, 48),
-              copy_value: global_id,
-              target: CopyTarget::GlobalId,
-            },
-            cx,
-            copy_feedback,
-            config,
-          )
-          .w_0()
-          .flex_1(),
-        ),
-    )
+  let copy_report = inspector_button(
+    "gpui-devtools-copy-element-report",
+    "Copy report".to_owned(),
+    false,
+    false,
+    config,
+  )
+  .on_click(move |_, _, cx| {
+    cx.write_to_clipboard(text_clipboard_item(report.clone()));
+  });
+
+  section_with_action(
+    "Selected element",
+    Some(copy_report.into_any_element()),
+    config,
+  )
+  .child(copyable_property(
+    CopyableProperty {
+      id: "gpui-devtools-copy-source",
+      label: "Source",
+      display_value: source.clone(),
+      copy_value: source,
+      target: CopyTarget::Source,
+    },
+    cx,
+    copy_feedback,
+    config,
+  ))
+  .child(
+    div()
+      .flex()
+      .gap_3()
+      .child(property("Instance", id.instance_id.to_string(), config))
+      .child(
+        copyable_property(
+          CopyableProperty {
+            id: "gpui-devtools-copy-global-id",
+            label: "Global ID",
+            display_value: truncate_middle(&global_id, 48),
+            copy_value: global_id,
+            target: CopyTarget::GlobalId,
+          },
+          cx,
+          copy_feedback,
+          config,
+        )
+        .w_0()
+        .flex_1(),
+      ),
+  )
+}
+
+fn element_report(id: &InspectorElementId, details: Option<&str>) -> String {
+  let mut lines = vec![
+    "Element:".to_owned(),
+    format!("  Source: {}", source_location(id)),
+    format!("  Instance: {}", id.instance_id),
+    format!("  Global ID: {}", id.path.global_id),
+  ];
+  lines.extend(details.map(str::to_owned));
+  lines.join("\n")
 }
 
 fn render_div_state(
@@ -505,11 +549,12 @@ mod ui;
 mod window_info;
 use box_model::render_box_model;
 use computed::render_computed;
-use copy::{CopyFeedback, CopyTarget, CopyableProperty, copyable_property};
+use copy::{CopyFeedback, CopyTarget, CopyableProperty, copyable_property, text_clipboard_item};
 use keyboard::{KeyboardLog, observe_keyboard, render_keyboard};
+use style_export::div_report;
 use styles::render_styles;
 use temporary_edits::{StyleEditState, render_style_edits};
-use ui::{property, render_icon, section};
+use ui::{inspector_button, property, render_icon, section, section_with_action};
 use window_info::render_window_info;
 
 fn truncate_middle(value: &str, max_chars: usize) -> String {
@@ -571,7 +616,7 @@ mod tests {
   use crate::computed::{ComputedStyle, computed_style};
   use crate::copy::{CopyFeedback, CopyTarget, text_clipboard_item};
   use crate::style_export::{
-    style_edit_diff, style_edit_diff_label, style_rust_snippet, style_summary,
+    div_report, style_edit_diff, style_edit_diff_label, style_rust_snippet, style_summary,
     style_summary_with_overrides,
   };
   use crate::styles::{
@@ -875,6 +920,87 @@ mod tests {
     assert!(summary.contains("Active overrides:"));
     assert!(summary.contains("Visibility: auto -> Hidden"));
     assert!(summary.contains("Full style:"));
+  }
+
+  #[test]
+  fn element_report_lists_the_element_then_its_details() {
+    let id = InspectorElementId {
+      path: std::rc::Rc::new(gpui::InspectorElementPath {
+        global_id: gpui::GlobalElementId::default(),
+        source_location: std::panic::Location::caller(),
+      }),
+      instance_id: 2,
+    };
+    let report = element_report(&id, None);
+    assert!(
+      report.starts_with("Element:\n  Source: src/lib.rs:"),
+      "{report}"
+    );
+    assert!(
+      report.contains("\n  Instance: 2\n  Global ID: "),
+      "{report}"
+    );
+
+    let report = element_report(&id, Some("Computed:\n  Bounds: 10 x 10"));
+    assert!(
+      report.ends_with("\nComputed:\n  Bounds: 10 x 10"),
+      "{report}"
+    );
+  }
+
+  #[test]
+  fn div_report_includes_computed_values_overrides_and_styles() {
+    let id = InspectorElementId {
+      path: std::rc::Rc::new(gpui::InspectorElementPath {
+        global_id: gpui::GlobalElementId::default(),
+        source_location: std::panic::Location::caller(),
+      }),
+      instance_id: 0,
+    };
+    let original = StyleRefinement::default();
+    let current_size = gpui::size(gpui::px(100.0), gpui::px(40.0));
+    let mut current = original.clone();
+    apply_style_edit(&mut current, StyleEdit::Padding, current_size);
+
+    let mut edits = StyleEditState::default();
+    edits.select(id.clone(), &original, current_size);
+    let state = DivInspectorState {
+      base_style: Box::new(current),
+      bounds: gpui::Bounds {
+        origin: gpui::Point::default(),
+        size: current_size,
+      },
+      content_size: gpui::size(gpui::px(76.0), gpui::px(16.0)),
+    };
+    let report = div_report(&id, &state, &Rc::new(RefCell::new(edits)));
+
+    assert!(
+      report.starts_with("Computed:\n  Bounds: 100 x 40\n  Content: 76 x 16\n"),
+      "{report}"
+    );
+    assert!(
+      report.contains("Active overrides:\n  Padding: auto -> px(12.0)\n"),
+      "{report}"
+    );
+    assert!(
+      report.contains("Style:\n  Spacing:\n    Padding: 12px"),
+      "{report}"
+    );
+
+    let unedited = DivInspectorState {
+      base_style: Box::new(StyleRefinement::default()),
+      ..state
+    };
+    let report = div_report(
+      &id,
+      &unedited,
+      &Rc::new(RefCell::new(StyleEditState::default())),
+    );
+    assert!(!report.contains("Active overrides:"), "{report}");
+    assert!(
+      report.ends_with("Style:\n  No explicit style refinements."),
+      "{report}"
+    );
   }
 
   #[test]

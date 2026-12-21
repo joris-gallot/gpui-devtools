@@ -242,6 +242,38 @@ fn copy_global_id_writes_the_full_id(cx: &mut TestAppContext) {
   );
 }
 
+#[gpui::test]
+fn copy_report_writes_the_selected_element_details(cx: &mut TestAppContext) {
+  cx.update(gpui_devtools::init);
+  let cx = open_fixture(cx);
+  open_inspector(cx);
+
+  click_selector(cx, "target");
+  click_selector(cx, "gpui-devtools-style-hide");
+  click_selector(cx, "gpui-devtools-copy-element-report");
+  let copied = cx
+    .read_from_clipboard()
+    .and_then(|item| item.text())
+    .expect("element report should be copied");
+
+  let (_, line) = target();
+  assert!(
+    copied.starts_with(&format!("Element:\n  Source: inspector.rs:{line}:")),
+    "{copied}"
+  );
+  assert!(copied.contains("  Global ID: "), "{copied}");
+  assert!(
+    copied.contains("\nComputed:\n  Bounds: 100 x 100"),
+    "{copied}"
+  );
+  assert!(
+    copied.contains("Active overrides:\n  Visibility: auto -> Hidden"),
+    "{copied}"
+  );
+  assert!(copied.contains("Style:\n"), "{copied}");
+  assert!(copied.contains("    Padding: "), "{copied}");
+}
+
 struct KeyboardFixture {
   focus: FocusHandle,
 }
